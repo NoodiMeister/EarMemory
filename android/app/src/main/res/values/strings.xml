@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">EarMemory</string>
+    <string name="title_activity_main">EarMemory</string>
+    <string name="package_name">ee.earmemory.app</string>
+    <string name="custom_url_scheme">ee.earmemory.app</string>
+</resources>

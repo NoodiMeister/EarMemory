@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280">
+  <rect width="240" height="280" rx="18" fill="#f3e7d3"/>
+  <rect x="14" y="14" width="212" height="252" rx="12" fill="none" stroke="#8b7355" stroke-width="4"/>
+  <circle cx="120" cy="108" r="46" fill="#2a211a" opacity="0.9"/>
+  <ellipse cx="120" cy="198" rx="62" ry="48" fill="#3d3228"/>
+  <text x="120" y="118" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="700" fill="#f8f1e6">CS</text>
+</svg>

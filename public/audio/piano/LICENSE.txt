@@ -1,0 +1,14 @@
+Salamander Grand Piano
+Alexander Holm
+https://archive.org/details/SalamanderGrandPianoV3
+
+Licensed under Creative Commons Attribution 3.0 Unported (CC BY 3.0):
+https://creativecommons.org/licenses/by/3.0/
+
+The mp3 files in this folder are a reduced, single-velocity subset (C3–C6)
+used by EarMemory as the piano sound library. They are the renditions
+published with https://github.com/nbrosowsky/tonejs-instruments
+(samples/piano). Players do not see this folder; the game only plays the notes.
+
+Changes from the original Salamander release: converted to short mono mp3
+one-shots and limited to the pitches this game uses.

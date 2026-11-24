@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280" role="img">
+  <rect width="240" height="280" rx="18" fill="#46372e"/>
+  <rect x="14" y="14" width="212" height="252" rx="12" fill="none" stroke="#8b7355" stroke-width="4"/>
+  <circle cx="120" cy="108" r="46" fill="#2a211a" opacity="0.9"/>
+  <ellipse cx="120" cy="198" rx="62" ry="48" fill="#3d3228" opacity="0.95"/>
+  <text x="120" y="118" text-anchor="middle" font-family="Georgia, serif" font-size="28" font-weight="700" fill="#f8f1e6">FL</text>
+  <circle cx="42" cy="42" r="6" fill="#e8d8c0" opacity="0.7"/>
+  <circle cx="198" cy="42" r="6" fill="#e8d8c0" opacity="0.7"/>
+  <path d="M40 248 H200" stroke="#2a211a" stroke-width="2" opacity="0.35"/>
+</svg>
