@@ -1,5 +1,9 @@
 # EarMemory
 
+Tudengitele jagatav aadress: [https://noodimeister.github.io/EarMemory/](https://noodimeister.github.io/EarMemory/)
+
+Sama link jääb paigale, kui mängu uuendatakse. Registreeritud mängija tase, krediit ja auhinnad jäävad selle brauseri sisse alles.
+
 Kuulmise Memory mäng figuurnotatsiooniga — nagu pilt-Memory, aga mälu treenib **kuulmise** kaudu.
 
 Mäng on neile, kes tahavad heaks muusika kuulajaks end treenida — olgu selleks muusikakooli õpilased, muusikaakadeemia tudengid või muidu iseseisvad muusikaharrastajad. Hea muusiku tunneb tema kuulmise järgi. Kui ta suudab rohkem kui 8 erinevat heli meelde jätta, on ta hea muusik.
@@ -44,7 +48,7 @@ android/       Android Studio projekt
 
 ## MVP voog
 
-1. **Tutorial** — kõrvaklapid, helitugevus, klaviatuuri test.
+1. **Tutorial** — landscape, kõrvaklapid, helitugevus, klaviatuuri test.
 2. **Vaba mäng** — proovi iga figuuri heli.
 3. **Tase 1–24** — iga 3 taseme järel avaneb üks klahv juurde; „Mängi“ esitab alati ühe võrra vähem noote kui avatud klahve (2→1 … 8→7).
 4. Tasemetel **10–12** (5 klahvi / 4 nooti) võib jadas üks noot esineda kaks korda.

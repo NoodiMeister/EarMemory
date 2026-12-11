@@ -10,6 +10,8 @@ export async function initNativeShell(): Promise<void> {
 
   try {
     await StatusBar.setStyle({ style: Style.Dark });
+    // Landscape-first UI: free vertical space for the keyboard.
+    await StatusBar.hide();
     if (Capacitor.getPlatform() === 'android') {
       await StatusBar.setBackgroundColor({ color: '#f4efe6' });
     }

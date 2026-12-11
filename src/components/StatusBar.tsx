@@ -1,6 +1,8 @@
+import type { PlayerAvatarConfig } from '../game/avatar';
 import { MAX_LIVES } from '../game/economy';
 import { useCountUp } from '../hooks/useCountUp';
 import { t } from '../i18n';
+import { PlayerAvatar } from './PlayerAvatar';
 
 interface StatusBarProps {
   lives: number;
@@ -10,6 +12,12 @@ interface StatusBarProps {
   creditsBeforeGain?: number | null;
   animateCredits?: boolean;
   showLives?: boolean;
+  /** Player display name for the play HUD chip. */
+  playerName?: string;
+  /** Musical-identity avatar from settings. */
+  avatarConfig?: PlayerAvatarConfig | null;
+  /** Compact HUD for active play (name + avatar + lives + credits). */
+  playHud?: boolean;
 }
 
 export function StatusBar({
@@ -19,15 +27,29 @@ export function StatusBar({
   creditsBeforeGain = null,
   animateCredits = false,
   showLives = true,
+  playerName,
+  avatarConfig = null,
+  playHud = false,
 }: StatusBarProps) {
   const strings = t();
   const from =
     animateCredits && creditsBeforeGain != null ? creditsBeforeGain : credits;
   const displayCredits = useCountUp(from, credits, animateCredits, 750);
   const showGain = lastCreditGain > 0 && !animateCredits;
+  const name = playerName?.trim() || strings.playerGuest;
 
   return (
-    <div className="status-bar" aria-label={strings.statusBarLabel}>
+    <div
+      className={`status-bar${playHud ? ' status-bar--play' : ''}`}
+      aria-label={playHud ? strings.playHudLabel : strings.statusBarLabel}
+    >
+      {playHud ? (
+        <div className="status-player" aria-label={`${strings.menuPlayer}: ${name}`}>
+          <PlayerAvatar name={name} avatarConfig={avatarConfig} size="sm" />
+          <span className="status-player-name">{name}</span>
+        </div>
+      ) : null}
+
       {showLives ? (
         <div className="status-lives" aria-label={`${strings.lives}: ${lives}`}>
           <span className="status-label">{strings.lives}</span>

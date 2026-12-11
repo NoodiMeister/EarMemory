@@ -3,6 +3,7 @@ import { playPortraitMotif, stopPortraitMotif } from '../audio/motifs';
 import { getPortraitById, type PortraitAward } from '../game/awards';
 import { useCountUp } from '../hooks/useCountUp';
 import { t } from '../i18n';
+import { publicAsset } from '../publicAsset';
 
 interface SuccessRewardModalProps {
   sequenceCreditGain: number;
@@ -34,15 +35,21 @@ export function SuccessRewardModal({
     return () => stopPortraitMotif();
   }, []);
 
+  const canListen =
+    Boolean(portrait?.audioSrc) || Boolean(portrait?.motif?.length);
+
   const onPlay = () => {
-    if (!portrait?.motif?.length) return;
+    if (!portrait || !canListen) return;
     if (playing) {
       stopPortraitMotif();
       setPlaying(false);
       return;
     }
     setPlaying(true);
-    void playPortraitMotif(portrait.motif).finally(() => setPlaying(false));
+    void playPortraitMotif({
+      audioSrc: portrait.audioSrc,
+      motif: portrait.motif,
+    }).finally(() => setPlaying(false));
   };
 
   return (
@@ -79,14 +86,14 @@ export function SuccessRewardModal({
           <div className="success-reward-portrait">
             <div className="success-reward-portrait-row">
               <img
-                src={portrait.imageSrc}
+                src={publicAsset(portrait.imageSrc)}
                 alt=""
                 width={72}
                 height={84}
                 onError={(e) => {
                   const img = e.currentTarget;
                   if (img.src.endsWith('.jpg')) {
-                    img.src = portrait.imageSrc.replace(/\.jpg$/i, '.svg');
+                    img.src = publicAsset(portrait.imageSrc.replace(/\.jpg$/i, '.svg'));
                   }
                 }}
               />
@@ -98,7 +105,7 @@ export function SuccessRewardModal({
             {portrait.fact ? (
               <p className="success-reward-fact">{portrait.fact}</p>
             ) : null}
-            {portrait.motif && portrait.motif.length > 0 ? (
+            {canListen ? (
               <>
                 {portrait.workTitle ? (
                   <p className="success-reward-work">{portrait.workTitle}</p>

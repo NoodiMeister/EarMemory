@@ -14,6 +14,7 @@ import {
   canUseFoundationListenReplay,
   CREDITS_PER_CORRECT_NOTE,
   isFreeListenReplay,
+  LIFE_CREDIT_COST,
   MAX_LIVES,
   clampLives,
 } from './economy';
@@ -26,6 +27,13 @@ import {
   requiredHarmonyLesson,
 } from './levelRules';
 import { generateSequenceFromKeys, pickOpenKeys, playbackOrder } from './sequence';
+import {
+  beatMsFromBpm,
+  buildPracticeSequence,
+  DEFAULT_PRACTICE,
+  practiceOpenKeys,
+  type PracticeSettings,
+} from './practice';
 import {
   AuthError,
   isLoggedIn,
@@ -40,9 +48,11 @@ import {
   shouldShowRankingsNotice,
   type RegistrationFormInput,
 } from '../registration';
+import type { PlayerAvatarConfig } from './avatar';
 import {
   addLifetimeCredits,
   loadActiveThemeId,
+  loadAvatarConfig,
   loadBestLevel,
   loadCredits,
   loadHarmonyLessonDone,
@@ -52,6 +62,7 @@ import {
   loadUnlockedThemeIds,
   persistSessionProgress,
   saveActiveThemeId,
+  saveAvatarConfig,
   saveBestLevel,
   saveCredits,
   saveHarmonyLessonDone,
@@ -131,6 +142,9 @@ function initialState(): GameState {
     sequence: [],
     inputIndex: 0,
     chordBuffer: [],
+    attemptWrongCount: 0,
+    attemptCorrectNotes: 0,
+    lastLivesLost: 0,
     bestLevel,
     lives: MAX_LIVES,
     listenReplayCount: 0,
@@ -141,6 +155,7 @@ function initialState(): GameState {
     unlockedThemeIds: [...themeIds],
     unlockedPortraitIds: [...portraitIds],
     activeThemeId,
+    avatarConfig: loadAvatarConfig(),
     awardToast: null,
     lastUnlockedPortraitId: null,
     highlightIds: [],
@@ -150,6 +165,7 @@ function initialState(): GameState {
     pendingAction: null,
     harmonyLesson: null,
     pendingLevel: null,
+    practice: null,
     showRankingsNotice:
       !needsRegistration &&
       shouldShowRankingsNotice(bestLevel, TOURNAMENT_UNLOCK_LEVEL),
@@ -219,8 +235,11 @@ export function useGameMachine() {
       }));
 
       const timing = getLevelConfig(stateRef.current.level);
+      const drill =
+        stateRef.current.mode === 'drill' ? stateRef.current.practice : null;
+      const beatMs = drill ? beatMsFromBpm(drill.bpm) : timing.beatMs;
       // sequence = answer order; playback may be reversed for elite levels.
-      const heard = playbackOrder(sequence, timing.reverseAnswer);
+      const heard = playbackOrder(sequence, drill ? false : timing.reverseAnswer);
       const events = heard.map((ev) =>
         ev.noteIds.map((id, i) => ({
           frequencyHz: getNoteById(id)?.frequencyHz ?? 440,
@@ -228,14 +247,14 @@ export function useGameMachine() {
         })),
       );
       const durationsMs = heard.map((ev) =>
-        Math.max(80, Math.round((ev.durationBeats || 1) * timing.beatMs)),
+        Math.max(80, Math.round((ev.durationBeats || 1) * beatMs)),
       );
 
       try {
         await playEventSequence({
           events,
           durationsMs,
-          noteDurationMs: timing.noteDurationMs,
+          noteDurationMs: drill ? beatMs : timing.noteDurationMs,
           onEventStart: () => {
             // Listen phase is ear-only — no key highlight hints.
           },
@@ -281,6 +300,59 @@ export function useGameMachine() {
     }));
   }, [stopPlayback]);
 
+  const openPracticeSetup = useCallback(() => {
+    stopPlayback();
+    setState((s) => ({
+      ...s,
+      mode: 'drill',
+      phase: 'drill-setup',
+      practice: s.practice ?? DEFAULT_PRACTICE,
+      sequence: [],
+      openKeys: [],
+      inputIndex: 0,
+      chordBuffer: [],
+      highlightIds: [],
+      feedback: 'none',
+      lastCreditGain: 0,
+      lastSequenceCreditGain: 0,
+      lifeRestored: false,
+    }));
+  }, [stopPlayback]);
+
+  const beginDrill = useCallback(
+    async (settings: PracticeSettings) => {
+      stopPlayback();
+      await unlockAudio();
+      const openKeys = practiceOpenKeys(settings.tier);
+      const sequence = buildPracticeSequence(openKeys, settings.noteCount);
+      setState((s) => ({
+        ...s,
+        mode: 'drill',
+        phase: 'practice',
+        practice: settings,
+        openKeys,
+        sequence,
+        inputIndex: 0,
+        chordBuffer: [],
+        attemptWrongCount: 0,
+        attemptCorrectNotes: 0,
+        lastLivesLost: 0,
+        listenReplayCount: 0,
+        highlightIds: [],
+        feedback: 'none',
+        lastCreditGain: 0,
+        lastSequenceCreditGain: 0,
+        lifeRestored: false,
+        tutorialStep: null,
+        tutorialKeysTried: 0,
+        pendingAction: null,
+        harmonyLesson: null,
+        pendingLevel: null,
+      }));
+    },
+    [stopPlayback],
+  );
+
   const enterLevel = useCallback(
     async (level = 1, options?: { resetLives?: boolean }) => {
       stopPlayback();
@@ -297,13 +369,16 @@ export function useGameMachine() {
         sequence,
         inputIndex: 0,
         chordBuffer: [],
+        attemptWrongCount: 0,
+        attemptCorrectNotes: 0,
+        lastLivesLost: 0,
         lives: options?.resetLives ? MAX_LIVES : s.lives,
         listenReplayCount: 0,
         highlightIds: [],
         feedback: 'none',
         lastCreditGain: 0,
-    lastSequenceCreditGain: 0,
-    lifeRestored: false,
+        lastSequenceCreditGain: 0,
+        lifeRestored: false,
         tutorialStep: null,
         tutorialKeysTried: 0,
         pendingAction: null,
@@ -353,6 +428,40 @@ export function useGameMachine() {
     [enterLevel, startHarmonyLesson],
   );
 
+  /** Game over: spend credits for exactly one life and stay on this level. */
+  const continueWithLife = useCallback(() => {
+    const current = stateRef.current;
+    if (current.phase !== 'game-over') return;
+    if (current.credits < LIFE_CREDIT_COST) return;
+    const nextCredits = current.credits - LIFE_CREDIT_COST;
+    const next: GameState = {
+      ...current,
+      credits: nextCredits,
+      lives: 1,
+      phase: 'practice',
+      feedback: 'none',
+      inputIndex: 0,
+      chordBuffer: [],
+      attemptWrongCount: 0,
+      attemptCorrectNotes: 0,
+      lastLivesLost: 0,
+      lastCreditGain: 0,
+      lastSequenceCreditGain: 0,
+      lifeRestored: false,
+      highlightIds: [],
+      listenReplayCount: 0,
+    };
+    stateRef.current = next;
+    saveCredits(nextCredits);
+    setState(next);
+  }, []);
+
+  /** Game over: abandon the run and start level 1 with a full life bar. */
+  const restartFromLevelOne = useCallback(() => {
+    if (stateRef.current.phase !== 'game-over') return;
+    void prepareLevel(1, { resetLives: true });
+  }, [prepareLevel]);
+
   const completeHarmonyLesson = useCallback(async () => {
     const kind = stateRef.current.harmonyLesson;
     const nextLevel = stateRef.current.pendingLevel ?? stateRef.current.level;
@@ -370,10 +479,13 @@ export function useGameMachine() {
       phase: 'listening',
       inputIndex: 0,
       chordBuffer: [],
+      attemptWrongCount: 0,
+      attemptCorrectNotes: 0,
+      lastLivesLost: 0,
       feedback: 'none',
       lastCreditGain: 0,
-    lastSequenceCreditGain: 0,
-    lifeRestored: false,
+      lastSequenceCreditGain: 0,
+      lifeRestored: false,
       listenReplayCount: 0,
     }));
     window.setTimeout(() => {
@@ -388,10 +500,11 @@ export function useGameMachine() {
   const listenAgainSequence = useCallback(() => {
     const current = stateRef.current;
     if (current.phase !== 'user-input') return;
-    if (!canUseFoundationListenReplay(current.level)) return;
+    const isDrill = current.mode === 'drill';
+    if (!isDrill && !canUseFoundationListenReplay(current.level)) return;
     if (current.sequence.length === 0) return;
 
-    const free = isFreeListenReplay(current.listenReplayCount);
+    const free = isDrill || isFreeListenReplay(current.listenReplayCount);
     let nextLives = current.lives;
     if (!free) {
       nextLives = clampLives(current.lives - 1);
@@ -422,11 +535,13 @@ export function useGameMachine() {
       phase: 'listening',
       inputIndex: 0,
       chordBuffer: [],
+      attemptWrongCount: 0,
+      attemptCorrectNotes: 0,
       highlightIds: [],
       feedback: 'none',
       lastCreditGain: 0,
-    lastSequenceCreditGain: 0,
-    lifeRestored: false,
+      lastSequenceCreditGain: 0,
+      lifeRestored: false,
     }));
     window.setTimeout(() => {
       void playCurrentSequence(sequence);
@@ -665,6 +780,30 @@ export function useGameMachine() {
     }));
   }, [stopPlayback]);
 
+  const openSettings = useCallback(() => {
+    stopPlayback();
+    setState((s) => ({
+      ...s,
+      mode: 'settings',
+      phase: 'settings',
+      openKeys: [],
+      sequence: [],
+      highlightIds: [],
+      feedback: 'none',
+      awardToast: null,
+      lastUnlockedPortraitId: null,
+      tutorialStep: null,
+      pendingAction: null,
+      harmonyLesson: null,
+      pendingLevel: null,
+    }));
+  }, [stopPlayback]);
+
+  const setAvatarConfig = useCallback((config: PlayerAvatarConfig) => {
+    saveAvatarConfig(config);
+    setState((s) => ({ ...s, avatarConfig: config }));
+  }, []);
+
   const openAuth = useCallback(() => {
     if (!canEnterTournament(stateRef.current.bestLevel)) return;
     stopPlayback();
@@ -788,13 +927,18 @@ export function useGameMachine() {
     }
 
     if (current.tutorialStep === 2) {
+      setState((s) => ({ ...s, tutorialStep: 3 }));
+      return;
+    }
+
+    if (current.tutorialStep === 3) {
       await unlockAudio();
-      setState((s) => ({ ...s, tutorialStep: 3, tutorialKeysTried: 0 }));
+      setState((s) => ({ ...s, tutorialStep: 4, tutorialKeysTried: 0 }));
       triedKeysRef.current = new Set();
       return;
     }
 
-    if (current.tutorialStep === 3 && current.tutorialKeysTried > 0) {
+    if (current.tutorialStep === 4 && current.tutorialKeysTried > 0) {
       await finishTutorialAndContinue();
     }
   }, [finishTutorialAndContinue]);
@@ -810,35 +954,133 @@ export function useGameMachine() {
     void prepareLevel(next);
   }, [prepareLevel]);
 
-  const loseLifeOrRetry = useCallback(() => {
-    const current = stateRef.current;
-    const nextLives = clampLives(current.lives - 1);
-    if (nextLives <= 0) {
+  /** After a failed attempt: lose lives for wrongs, new sequence, retry or game-over. */
+  const settleFailedAttempt = useCallback(
+    (wrongCount: number, credits?: number) => {
+      const current = stateRef.current;
+      const livesLost = Math.max(1, wrongCount);
+      const nextLives = clampLives(current.lives - livesLost);
+      const config = getLevelConfig(current.level);
+      const sequence = generateSequenceFromKeys(current.openKeys, config);
+      const nextCredits = credits ?? current.credits;
+
+      if (nextLives <= 0) {
+        setState((s) => ({
+          ...s,
+          credits: nextCredits,
+          lives: 0,
+          lastLivesLost: livesLost,
+          attemptWrongCount: 0,
+          attemptCorrectNotes: 0,
+          phase: 'game-over',
+          feedback: 'wrong',
+          inputIndex: 0,
+          chordBuffer: [],
+          sequence,
+          lastCreditGain: 0,
+          lastSequenceCreditGain: 0,
+          lifeRestored: false,
+        }));
+        return;
+      }
+
       setState((s) => ({
         ...s,
-        lives: 0,
-        phase: 'game-over',
+        credits: nextCredits,
+        lives: nextLives,
+        lastLivesLost: livesLost,
+        attemptWrongCount: 0,
+        attemptCorrectNotes: 0,
+        phase: 'retry',
         feedback: 'wrong',
         inputIndex: 0,
         chordBuffer: [],
+        sequence,
         lastCreditGain: 0,
-    lastSequenceCreditGain: 0,
-    lifeRestored: false,
+        lastSequenceCreditGain: 0,
+        lifeRestored: false,
       }));
+    },
+    [],
+  );
+
+  /** Wrong answer: continue the round when multiple notes remain; otherwise settle. */
+  const handleWrongAnswer = useCallback(() => {
+    const current = stateRef.current;
+    const totalNotes = current.sequence.reduce(
+      (sum, ev) => sum + ev.noteIds.length,
+      0,
+    );
+    const nextWrong = current.attemptWrongCount + 1;
+    const nextIndex = current.inputIndex + 1;
+    const roundFinished = nextIndex >= current.sequence.length;
+
+    // Single-note round: fail immediately.
+    if (totalNotes <= 1) {
+      settleFailedAttempt(nextWrong);
       return;
     }
+
+    if (roundFinished) {
+      settleFailedAttempt(nextWrong);
+      return;
+    }
+
     setState((s) => ({
       ...s,
-      lives: nextLives,
-      phase: 'retry',
-      feedback: 'wrong',
-      inputIndex: 0,
+      attemptWrongCount: nextWrong,
+      inputIndex: nextIndex,
       chordBuffer: [],
+      feedback: 'wrong',
       lastCreditGain: 0,
-    lastSequenceCreditGain: 0,
-    lifeRestored: false,
     }));
-  }, []);
+  }, [settleFailedAttempt]);
+
+  const finishSuccessfulAttempt = useCallback(
+    (nextCredits: number, correctNotes: number) => {
+      const current = stateRef.current;
+      saveBestLevel(current.level);
+      const clearedMax = isMaxLevel(current.level);
+      const themeIds = new Set(current.unlockedThemeIds);
+      const portraitIds = new Set(current.unlockedPortraitIds);
+      // A replay from level 1 does not grant awards already earned.
+      // A new record still unlocks that level's award.
+      const isNewRecord = current.level > current.bestLevel;
+      const newly = isNewRecord
+        ? grantAwardsForLevel(current.level, themeIds, portraitIds)
+        : { themes: [], portraits: [] };
+      const toast = formatAwardToast(newly);
+      const nextBest = Math.max(current.bestLevel, current.level);
+      const unlockNotice = shouldShowRankingsNotice(
+        nextBest,
+        TOURNAMENT_UNLOCK_LEVEL,
+      );
+      const sequenceGain = correctNotes * CREDITS_PER_CORRECT_NOTE;
+      const lifeRestored = current.lives < MAX_LIVES;
+      setState((s) => ({
+        ...s,
+        credits: nextCredits,
+        lastCreditGain: sequenceGain,
+        lastSequenceCreditGain: sequenceGain,
+        lifeRestored,
+        lives: clampLives(current.lives + 1),
+        phase: clearedMax ? 'campaign-complete' : 'success',
+        feedback: 'success',
+        inputIndex: current.sequence.length,
+        chordBuffer: [],
+        attemptWrongCount: 0,
+        attemptCorrectNotes: correctNotes,
+        lastLivesLost: 0,
+        bestLevel: nextBest,
+        unlockedThemeIds: [...themeIds],
+        unlockedPortraitIds: [...portraitIds],
+        awardToast: toast,
+        lastUnlockedPortraitId: newly.portraits[0]?.id ?? null,
+        showRankingsNotice: unlockNotice ? true : s.showRankingsNotice,
+      }));
+    },
+    [],
+  );
 
   const handleKeyPress = useCallback(
     (noteId: string) => {
@@ -850,7 +1092,7 @@ export function useGameMachine() {
         current.mode === 'level' ? current.level : 1,
       );
 
-      if (current.phase === 'tutorial' && current.tutorialStep === 3) {
+      if (current.phase === 'tutorial' && current.tutorialStep === 4) {
         flashKeys([noteId]);
         playUnlocked({ frequencyHz: note.frequencyHz, instrument: 'piano' });
         triedKeysRef.current.add(noteId);
@@ -877,6 +1119,59 @@ export function useGameMachine() {
       if (current.phase !== 'user-input') return;
       if (!current.openKeys.includes(noteId)) return;
 
+      if (current.mode === 'drill') {
+        const event = current.sequence[current.inputIndex];
+        if (!event) return;
+        flashKeys([noteId]);
+        playUnlocked({ frequencyHz: note.frequencyHz, instrument: 'piano' });
+        const expected = event.noteIds[0];
+        if (noteId !== expected) {
+          setState((s) => ({
+            ...s,
+            phase: 'retry',
+            feedback: 'wrong',
+            inputIndex: 0,
+            chordBuffer: [],
+            attemptWrongCount: 0,
+            highlightIds: [],
+            lastCreditGain: 0,
+            lastLivesLost: 0,
+          }));
+          return;
+        }
+        const nextIndex = current.inputIndex + 1;
+        if (nextIndex >= current.sequence.length) {
+          const settings = current.practice ?? DEFAULT_PRACTICE;
+          const openKeys =
+            current.openKeys.length > 0
+              ? current.openKeys
+              : practiceOpenKeys(settings.tier);
+          setState((s) => ({
+            ...s,
+            phase: 'practice',
+            feedback: 'success',
+            sequence: buildPracticeSequence(openKeys, settings.noteCount),
+            inputIndex: 0,
+            chordBuffer: [],
+            attemptWrongCount: 0,
+            attemptCorrectNotes: 0,
+            highlightIds: [],
+            lastCreditGain: 0,
+            lastLivesLost: 0,
+            listenReplayCount: 0,
+          }));
+          return;
+        }
+        setState((s) => ({
+          ...s,
+          inputIndex: nextIndex,
+          chordBuffer: [],
+          feedback: 'correct',
+          lastCreditGain: 0,
+        }));
+        return;
+      }
+
       const event = current.sequence[current.inputIndex];
       if (!event) return;
       const config = getLevelConfig(current.level);
@@ -890,21 +1185,25 @@ export function useGameMachine() {
           : instrument;
       playUnlocked({ frequencyHz: note.frequencyHz, instrument: voiceInstrument });
 
-      // Ordered chord: next pitch must be the next in low→high order.
+      let isWrong = false;
       if (config.orderedChord && event.noteIds.length > 1) {
         const expectedNext = event.noteIds[current.chordBuffer.length];
-        if (noteId !== expectedNext) {
-          loseLifeOrRetry();
-          return;
-        }
-      } else if (!event.noteIds.includes(noteId) || current.chordBuffer.includes(noteId)) {
-        loseLifeOrRetry();
+        isWrong = noteId !== expectedNext;
+      } else {
+        isWrong =
+          !event.noteIds.includes(noteId) ||
+          current.chordBuffer.includes(noteId);
+      }
+
+      if (isWrong) {
+        handleWrongAnswer();
         return;
       }
 
       const nextBuffer = [...current.chordBuffer, noteId];
       const gain = CREDITS_PER_CORRECT_NOTE;
       const nextCredits = current.credits + gain;
+      const nextCorrect = current.attemptCorrectNotes + 1;
       saveCredits(nextCredits);
       addLifetimeCredits(gain);
       if (isLoggedIn()) {
@@ -922,6 +1221,7 @@ export function useGameMachine() {
           ...s,
           chordBuffer: nextBuffer,
           credits: nextCredits,
+          attemptCorrectNotes: nextCorrect,
           lastCreditGain: gain,
           feedback: 'correct',
         }));
@@ -930,46 +1230,19 @@ export function useGameMachine() {
 
       const nextIndex = current.inputIndex + 1;
       if (nextIndex >= current.sequence.length) {
-        saveBestLevel(current.level);
-        const clearedMax = isMaxLevel(current.level);
-        const themeIds = new Set(current.unlockedThemeIds);
-        const portraitIds = new Set(current.unlockedPortraitIds);
-        const newly = grantAwardsForLevel(current.level, themeIds, portraitIds);
-        const toast = formatAwardToast(newly);
-        const nextBest = Math.max(current.bestLevel, current.level);
-        const unlockNotice = shouldShowRankingsNotice(
-          nextBest,
-          TOURNAMENT_UNLOCK_LEVEL,
-        );
-        const sequenceGain = current.sequence.reduce(
-          (sum, ev) => sum + ev.noteIds.length * CREDITS_PER_CORRECT_NOTE,
-          0,
-        );
-        const lifeRestored = current.lives < MAX_LIVES;
-        setState((s) => ({
-          ...s,
-          credits: nextCredits,
-          lastCreditGain: sequenceGain,
-          lastSequenceCreditGain: sequenceGain,
-          lifeRestored,
-          lives: clampLives(current.lives + 1),
-          phase: clearedMax ? 'campaign-complete' : 'success',
-          feedback: 'success',
-          inputIndex: nextIndex,
-          chordBuffer: [],
-          bestLevel: nextBest,
-          unlockedThemeIds: [...themeIds],
-          unlockedPortraitIds: [...portraitIds],
-          awardToast: toast,
-          lastUnlockedPortraitId: newly.portraits[0]?.id ?? null,
-          showRankingsNotice: unlockNotice ? true : s.showRankingsNotice,
-        }));
+        if (current.attemptWrongCount > 0) {
+          // Completed the round with earlier misses — fail attempt, keep credits.
+          settleFailedAttempt(current.attemptWrongCount, nextCredits);
+          return;
+        }
+        finishSuccessfulAttempt(nextCredits, nextCorrect);
         return;
       }
 
       setState((s) => ({
         ...s,
         credits: nextCredits,
+        attemptCorrectNotes: nextCorrect,
         lastCreditGain: gain,
         phase: 'user-input',
         feedback: 'correct',
@@ -977,7 +1250,7 @@ export function useGameMachine() {
         chordBuffer: [],
       }));
     },
-    [flashKeys, loseLifeOrRetry],
+    [flashKeys, handleWrongAnswer, settleFailedAttempt, finishSuccessfulAttempt],
   );
 
   const inputLocked =
@@ -989,17 +1262,21 @@ export function useGameMachine() {
     state.phase === 'game-over' ||
     state.phase === 'harmony-lesson' ||
     state.phase === 'collection' ||
+    state.phase === 'settings' ||
+    state.phase === 'drill-setup' ||
     state.phase === 'tournament' ||
     state.phase === 'registration' ||
     state.phase === 'ranking' ||
     state.phase === 'auth' ||
-    (state.phase === 'tutorial' && state.tutorialStep !== 3);
+    (state.phase === 'tutorial' && state.tutorialStep !== 4);
 
   return {
     state,
     inputLocked,
     goIdle,
     openCollection,
+    openSettings,
+    setAvatarConfig,
     openTournament,
     openRanking,
     openAuth,
@@ -1011,8 +1288,12 @@ export function useGameMachine() {
     requestPlay,
     startFreePlay: () => requestPlay('free-play'),
     startLevel: () => requestPlay('level'),
+    openPracticeSetup,
+    beginDrill,
     playLevelSequence,
     listenAgainSequence,
+    continueWithLife,
+    restartFromLevelOne,
     advanceAfterSuccess,
     advanceTutorial,
     completeHarmonyLesson,

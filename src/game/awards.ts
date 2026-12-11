@@ -39,6 +39,8 @@ export interface PortraitAward {
   workTitle?: string;
   /** Optional short synthesized motif (≤30s). */
   motif?: readonly MotifNote[];
+  /** Optional PD recording clip (≤30s), e.g. /awards/audio/beethoven.mp3 */
+  audioSrc?: string;
 }
 
 export interface NewlyGrantedAwards {
@@ -67,6 +69,7 @@ export const CLASSICAL_PORTRAITS: readonly PortraitAward[] = COMPOSER_CARDS.map(
     fact: card.fact,
     workTitle: card.workTitle,
     motif: card.motif,
+    audioSrc: card.audioSrc ?? `/awards/audio/${card.id}.mp3`,
   }),
 );
 

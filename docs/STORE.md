@@ -11,8 +11,27 @@ npm run cap:android  # avab Android Studio
 
 - **App ID:** `ee.earmemory.app`
 - **Web dir:** `dist`
+- **Orientatsioon:** iPhone / Android telefonid **ainult landscape** (`Info.plist`, `AndroidManifest` `sensorLandscape`). iPad: kõik orientatsioonid.
 - **Heli:** Web Audio süntees (`src/audio/engine.ts` + `instruments.ts`) — offline; klaver / viiul / klarnet taseme järgi
 - **Privaatsus (staatiline):** `public/privacy.html` → pärast hostimist pane URL poe listingusse
+
+## App Store järjekord (iOS)
+
+1. [ ] Apple Developer Program + Xcode Team (Signing & Capabilities)
+2. [ ] `npm run build:app` → `npm run cap:ios`
+3. [ ] Xcode: Marketing Version + Build number
+4. [ ] Host `privacy.html` avaliku URL-ina → App Store Connect privacy väli + kontakt-e-post poliitikasse
+5. [ ] App Store Connect listing (nimi, kirjeldus, märksõnad, ikoon)
+6. [ ] Archive → Upload → **TestFlight** (füüsiline iPhone)
+7. [ ] TestFlight: landscape lukk → tutorial (4 sammu) → heli → „Mängi“ → klahvid
+8. [ ] IAP/Ads: kas esimeses release’is või hiljem (vt allpool)
+9. [ ] Submit for Review (mitte Kids Category, kui AdMob/IAP)
+
+### Poe tekstid (soovitus)
+
+- **Nimi:** EarMemory
+- **Lühikirjeldus:** Kuulmise Memory figuurnotatsiooniga — treeni muusikalist mälu.
+- **Märksõnad:** music ear training, memory, figurenotes, muusika, kuulmine
 
 ## Enne submit’i
 
@@ -27,12 +46,6 @@ npm run cap:android  # avab Android Studio
 - [ ] Android: adaptive icon (foreground/background)
 - [ ] Splash taust `#f4efe6` (ühtib `capacitor.config.ts`)
 
-### Poe tekstid (soovitus)
-
-- **Nimi:** EarMemory
-- **Lühikirjeldus:** Kuulmise Memory figuurnotatsiooniga — treeni muusikalist mälu.
-- **Märksõnad:** music ear training, memory, figurenotes, muusika, kuulmine
-
 ### Privaatsus
 
 - [ ] Host `privacy.html` avaliku URL-ina (nt oma domeen või GitHub Pages)
@@ -41,9 +54,10 @@ npm run cap:android  # avab Android Studio
 
 ### Test seadmetel
 
-- [ ] iPhone: tutorial → heli unlock → „Mängi“ → klahvid kõrvaklappidega
+- [ ] iPhone **landscape**: tutorial (landscape → kõrvaklapid → helitugevus → klaviatuur) → heli unlock → „Mängi“
+- [ ] iPhone: portrait **ei** ole lubatud (süsteem lukustab landscape’i)
 - [ ] iPhone silent switch / Bluetooth audio
-- [ ] Android: sama voog + tagasinupp (Capacitor App)
+- [ ] Android telefon: sama voog landscape’is + tagasinupp (Capacitor App)
 - [ ] Taustale minek ja tagasitulek (AudioContext resume)
 
 ### Vanus / Kids
@@ -58,7 +72,9 @@ npm run cap:android  # avab Android Studio
 
 ### Reklaamid + „Eemalda reklaamid · 5 €“
 
-Kuni tasemeni **280** on kampaania **kohalik** (seadmes). Poe buildides:
+Kuni tasemeni **280** on kampaania **kohalik** (seadmes). Esimene submit võib olla **ilma** AdMob/IAP-ita.
+
+Poe buildides (kui lisatud):
 
 - [ ] AdMob (või ekvivalent) — banner menüüs + interstitial ~iga 3. taseme järel (`src/monetization/ads.ts`)
 - [ ] Non-consumable IAP: `earmemory.remove_ads` · **5 €** (`src/monetization/purchases.ts`)

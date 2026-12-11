@@ -16,6 +16,11 @@ export interface ComposerCardContent {
   /** One memorable Estonian fact for the collection. */
   fact: string;
   motif: readonly MotifNote[];
+  /**
+   * Optional PD recording clip (≤30s) under public/.
+   * Defaults to `/awards/audio/{id}.mp3` when that file exists at build/runtime.
+   */
+  audioSrc?: string;
 }
 
 const q = 280; // quarter-ish
@@ -48,12 +53,12 @@ export const COMPOSER_CARDS: readonly ComposerCardContent[] = [
   },
   {
     id: 'beethoven',
-    title: 'Beethoven',
-    years: '1770–1827',
+    title: 'Beethoven (noor)',
+    years: 'u 1803 · 32-aastane',
     unlockLevel: 6,
     imageSrc: '/awards/classical/beethoven.jpg',
     workTitle: 'Sümfoonia nr 5 — saatusemotiiv',
-    fact: 'Beethoveni 5. sümfoonia kuulus „saatuse“ motiiv (lühike-lühike-lühike-pikk) on üks Lääne muusika tuntumaid. Ta kirjutas kokku 9 sümfooniat — 9. lõpeb „Ood rõõmule“ kooriga.',
+    fact: 'Beethoveni 5. sümfoonia kuulus „saatuse“ motiiv ti-ti-ti-taaa on üks Lääne muusika tuntumaid muusikalisi motiive.',
     motif: [
       { midi: 67, durationMs: s, gapMs: 50 },
       { midi: 67, durationMs: s, gapMs: 50 },
@@ -92,12 +97,12 @@ export const COMPOSER_CARDS: readonly ComposerCardContent[] = [
   },
   {
     id: 'beethoven-ii',
-    title: 'Beethoven',
-    years: '1770–1827',
+    title: 'Beethoven (vanem)',
+    years: 'u 1820 · 49-aastane',
     unlockLevel: 12,
-    imageSrc: '/awards/classical/beethoven-ii.svg',
+    imageSrc: '/awards/classical/beethoven-ii.jpg',
     workTitle: 'Kuuvalgusonaat — 1. osa',
-    fact: 'Kuigi kuulmine nõrgenes, jätkas Beethoven loomist. „Kuuvalgusonaat“ (op. 27 nr 2) on üks enim mängitud klaverisonaate — aeglane arpedžeeritud avamine on peaaegu kõigile tuttav.',
+    fact: 'Kuigi kuulmine nõrgenes, jätkas Beethoven loomist. 9. sümfoonia lõpeb „Ood rõõmule“ kooriga — sellest meloodiast sai Euroopa hümn. „Kuuvalgusonaat“ (op. 27 nr 2) on üks enim mängitud klaverisonaate.',
     motif: [
       { midi: 61, durationMs: e },
       { midi: 64, durationMs: e },
@@ -142,7 +147,7 @@ export const COMPOSER_CARDS: readonly ComposerCardContent[] = [
     unlockLevel: 18,
     imageSrc: '/awards/classical/bach.jpg',
     workTitle: 'Toccata ja fuuga d-mollis — avamine',
-    fact: 'Bach kirjutas sadu teoseid, kuid oma eluajal oli ta tuntum organisti kui „kuulsa heliloojana“. Tänapäeval peetakse teda kontrapunkti ja barokkmuusika tipuks — üks mees, üle 1000 säilinud teose.',
+    fact: 'Bach kirjutas sadu teoseid, kuid oma eluajal oli ta tuntum organistina kui „kuulsa heliloojana“. Tänapäeval peetakse teda kontrapunkti ja barokkmuusika tipuks — üks mees, üle 1000 säilinud teose.',
     motif: [
       { midi: 62, durationMs: 900, gapMs: 80 },
       { midi: 61, durationMs: 200 },
@@ -316,7 +321,7 @@ export const COMPOSER_CARDS: readonly ComposerCardContent[] = [
     unlockLevel: 45,
     imageSrc: '/awards/classical/brahms.jpg',
     workTitle: 'Ungari tants nr 5 — avamine',
-    fact: 'Brahms kirjutas 4 sümfooniat ja kartis kaua Beethoveni varju. Tema „Ungari tantsud“ said menukiks; 1. sümfooniat kutsuti omal ajal „Beethoveni kümnendaks“.',
+    fact: 'Brahms kirjutas 4 sümfooniat ja kartis kaua Beethoveni varju. Tema „Ungari tantsud“ said menukaks; 1. sümfooniat kutsuti omal ajal „Beethoveni kümnendaks“.',
     motif: [
       { midi: 62, durationMs: e },
       { midi: 65, durationMs: e },
@@ -356,7 +361,7 @@ export const COMPOSER_CARDS: readonly ComposerCardContent[] = [
     unlockLevel: 51,
     imageSrc: '/awards/classical/wagner.jpg',
     workTitle: 'Tannhäuser — palverändurite koor (katkend)',
-    fact: 'Wagner muutis ooperi „muusikadraamaks“: leitmotiivid, tohutu orkester, tetraloogia „Nibelungi sõrmus“. Tema Bayreuthi teater on endiselt pühapaik.',
+    fact: 'Wagner muutis ooperi „muusikadraamat“: leitmotiivid, tohutu orkester, tetraloogia „Nibelungi sõrmus“. Tema Bayreuthi teater on endiselt pühapaik.',
     motif: [
       { midi: 60, durationMs: q },
       { midi: 62, durationMs: e },

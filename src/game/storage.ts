@@ -1,9 +1,15 @@
+import {
+  DEFAULT_AVATAR,
+  parseAvatarConfig,
+  type PlayerAvatarConfig,
+} from './avatar';
 import { isRegistered } from '../registration';
 
 const BEST_LEVEL_KEY = 'earmemory.bestLevel';
 const TUTORIAL_DONE_KEY = 'earmemory.tutorialDone';
 const CREDITS_KEY = 'earmemory.credits';
 const LIFETIME_CREDITS_KEY = 'earmemory.lifetimeCredits';
+const AVATAR_KEY = 'earmemory.avatar';
 
 /** Progress (level, credits, awards) persists only for registered players. */
 export function canPersistProgress(): boolean {
@@ -237,6 +243,30 @@ export function saveActiveThemeId(id: string): void {
   if (!canPersistProgress()) return;
   try {
     localStorage.setItem(ACTIVE_THEME_KEY, id);
+  } catch {
+    // Ignore.
+  }
+}
+
+export function loadAvatarConfig(): PlayerAvatarConfig {
+  if (!canPersistProgress()) return { ...DEFAULT_AVATAR };
+  try {
+    const raw = localStorage.getItem(AVATAR_KEY);
+    if (!raw) return { ...DEFAULT_AVATAR };
+    const parsed = parseAvatarConfig(JSON.parse(raw) as unknown);
+    return parsed ?? { ...DEFAULT_AVATAR };
+  } catch {
+    return { ...DEFAULT_AVATAR };
+  }
+}
+
+export function saveAvatarConfig(config: PlayerAvatarConfig): void {
+  if (!canPersistProgress()) return;
+  try {
+    localStorage.setItem(
+      AVATAR_KEY,
+      JSON.stringify({ gender: config.gender, style: config.style }),
+    );
   } catch {
     // Ignore.
   }

@@ -8,6 +8,7 @@ import {
   type PortraitAward,
 } from '../game/awards';
 import { t } from '../i18n';
+import { publicAsset } from '../publicAsset';
 
 interface AwardsCollectionProps {
   unlockedThemeIds: string[];
@@ -46,14 +47,14 @@ function PortraitCard({
       <div className="award-portrait-frame">
         {unlocked ? (
           <img
-            src={portrait.imageSrc}
+            src={publicAsset(portrait.imageSrc)}
             alt=""
             width={120}
             height={140}
             onError={(e) => {
               const img = e.currentTarget;
               if (img.src.endsWith('.jpg')) {
-                img.src = portrait.imageSrc.replace(/\.jpg$/i, '.svg');
+                img.src = publicAsset(portrait.imageSrc.replace(/\.jpg$/i, '.svg'));
               }
             }}
           />
@@ -85,15 +86,21 @@ function PortraitDetail({
     return () => stopPortraitMotif();
   }, [portrait.id]);
 
+  const canListen =
+    Boolean(portrait.audioSrc) || Boolean(portrait.motif?.length);
+
   const onPlay = () => {
-    if (!portrait.motif?.length) return;
+    if (!canListen) return;
     if (playing) {
       stopPortraitMotif();
       setPlaying(false);
       return;
     }
     setPlaying(true);
-    void playPortraitMotif(portrait.motif).finally(() => setPlaying(false));
+    void playPortraitMotif({
+      audioSrc: portrait.audioSrc,
+      motif: portrait.motif,
+    }).finally(() => setPlaying(false));
   };
 
   return (
@@ -101,12 +108,12 @@ function PortraitDetail({
       <div className="award-detail-top">
         <img
           className="award-detail-image"
-          src={portrait.imageSrc}
+          src={publicAsset(portrait.imageSrc)}
           alt=""
           onError={(e) => {
             const img = e.currentTarget;
             if (img.src.endsWith('.jpg')) {
-              img.src = portrait.imageSrc.replace(/\.jpg$/i, '.svg');
+              img.src = publicAsset(portrait.imageSrc.replace(/\.jpg$/i, '.svg'));
             }
           }}
         />
@@ -120,7 +127,7 @@ function PortraitDetail({
         <p className="award-detail-fact">{portrait.fact}</p>
       ) : null}
 
-      {portrait.motif && portrait.motif.length > 0 ? (
+      {canListen ? (
         <div className="award-detail-listen">
           {portrait.workTitle ? (
             <p className="award-detail-work">{portrait.workTitle}</p>

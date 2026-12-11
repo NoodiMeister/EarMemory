@@ -1,5 +1,7 @@
 import type { InstrumentId } from '../audio/instruments';
+import type { PlayerAvatarConfig } from './avatar';
 import type { KeyboardThemeId } from './awards';
+import type { PracticeSettings } from './practice';
 
 export type GameMode =
   | 'idle'
@@ -7,8 +9,10 @@ export type GameMode =
   | 'tutorial'
   | 'harmony-lesson'
   | 'free-play'
+  | 'drill'
   | 'level'
   | 'collection'
+  | 'settings'
   | 'tournament'
   | 'ranking'
   | 'auth';
@@ -19,6 +23,7 @@ export type GamePhase =
   | 'tutorial'
   | 'harmony-lesson'
   | 'free-play'
+  | 'drill-setup'
   | 'practice'
   | 'listening'
   | 'playing-sequence'
@@ -28,13 +33,14 @@ export type GamePhase =
   | 'game-over'
   | 'campaign-complete'
   | 'collection'
+  | 'settings'
   | 'tournament'
   | 'ranking'
   | 'auth';
 
 export type HarmonyLessonKind = 'triad' | 'tetrad';
 
-export type TutorialStep = 1 | 2 | 3;
+export type TutorialStep = 1 | 2 | 3 | 4;
 
 export type PendingAction = 'level' | 'free-play';
 
@@ -59,6 +65,12 @@ export interface GameState {
   inputIndex: number;
   /** Notes already accepted for the current harmony event. */
   chordBuffer: string[];
+  /** Wrong events so far in the current listen/answer attempt. */
+  attemptWrongCount: number;
+  /** Correct notes answered in the current attempt (for credits tracking). */
+  attemptCorrectNotes: number;
+  /** Lives lost when the last attempt failed (for retry banner). */
+  lastLivesLost: number;
   bestLevel: number;
   lives: number;
   /**
@@ -75,6 +87,8 @@ export interface GameState {
   unlockedThemeIds: string[];
   unlockedPortraitIds: string[];
   activeThemeId: KeyboardThemeId;
+  /** Musical-identity avatar (settings). */
+  avatarConfig: PlayerAvatarConfig;
   /** Toast text when awards unlock on level clear. */
   awardToast: string | null;
   /** Newly unlocked portrait id (for fact + listen on success). */
@@ -87,6 +101,8 @@ export interface GameState {
   pendingAction: PendingAction | null;
   harmonyLesson: HarmonyLessonKind | null;
   pendingLevel: number | null;
+  /** Self-chosen practice drill. Null outside that mode. */
+  practice: PracticeSettings | null;
   /** One-time L280 rankings / tournament unlock notice. */
   showRankingsNotice: boolean;
   registrationBusy: boolean;

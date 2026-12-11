@@ -10,12 +10,14 @@ interface ControlsProps {
   freeListenReplays?: number;
   onStart: () => void;
   onFreePlay: () => void;
+  onPractice?: () => void;
   onCollection?: () => void;
   onTournament?: () => void;
   onRanking?: () => void;
   onPlaySequence: () => void;
   onListenAgain?: () => void;
   onBack: () => void;
+  backLabel?: string;
 }
 
 export function Controls({
@@ -26,12 +28,14 @@ export function Controls({
   freeListenReplays = 3,
   onStart,
   onFreePlay,
+  onPractice,
   onCollection,
   onTournament,
   onRanking,
   onPlaySequence,
   onListenAgain,
   onBack,
+  backLabel,
 }: ControlsProps) {
   const strings = t();
   const inMenu = phase === 'idle';
@@ -42,16 +46,18 @@ export function Controls({
     phase === 'user-input' ||
     phase === 'retry';
   const inFreePlay = phase === 'free-play';
-  const inGameOver = phase === 'game-over';
 
   if (
     phase === 'registration' ||
     phase === 'tutorial' ||
     phase === 'harmony-lesson' ||
     phase === 'collection' ||
+    phase === 'settings' ||
+    phase === 'drill-setup' ||
     phase === 'tournament' ||
     phase === 'ranking' ||
-    phase === 'auth'
+    phase === 'auth' ||
+    phase === 'game-over'
   ) {
     return null;
   }
@@ -66,6 +72,11 @@ export function Controls({
           <button type="button" className="btn btn-secondary" onClick={onFreePlay}>
             {strings.freePlay}
           </button>
+          {onPractice ? (
+            <button type="button" className="btn btn-secondary" onClick={onPractice}>
+              {strings.practiceTitle}
+            </button>
+          ) : null}
           {onRanking ? (
             <button
               type="button"
@@ -122,15 +133,9 @@ export function Controls({
             </button>
           ) : null}
           <button type="button" className="btn btn-ghost" onClick={onBack}>
-            {strings.backToMenu}
+            {backLabel ?? strings.backToMenu}
           </button>
         </>
-      ) : null}
-
-      {inGameOver ? (
-        <button type="button" className="btn btn-primary" onClick={onBack}>
-          {strings.backToMenu}
-        </button>
       ) : null}
     </div>
   );

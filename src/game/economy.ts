@@ -6,6 +6,9 @@ export const MAX_LIVES = 5;
 /** Credits earned for one correctly answered note. */
 export const CREDITS_PER_CORRECT_NOTE = 1;
 
+/** Spendable credits for one life after a total wipe. Ranking credits stay. */
+export const LIFE_CREDIT_COST = 10;
+
 /**
  * L1–24: free “Kuula uuesti” presses after the first Mängi.
  * The 4th replay (and each further) costs 1 life.

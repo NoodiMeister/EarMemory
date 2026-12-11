@@ -23,6 +23,7 @@ export function LevelBadge({ level, bestLevel, mode }: LevelBadgeProps) {
   let main: string = strings.appTitle;
   if (mode === 'level') main = `${strings.level} ${level} / ${MAX_LEVEL}`;
   else if (mode === 'free-play') main = strings.freePlay;
+  else if (mode === 'drill') main = strings.practiceTitle;
   else if (mode === 'tutorial') main = strings.tutorialTitle;
   else if (mode === 'harmony-lesson') main = strings.lessonBadge;
   else if (mode === 'collection') main = strings.collectionTitle;

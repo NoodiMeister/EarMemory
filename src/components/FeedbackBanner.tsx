@@ -10,6 +10,11 @@ interface FeedbackBannerProps {
   bandLabel?: string;
   orderedChord?: boolean;
   reverseAnswer?: boolean;
+  /** Mid-round miss while still answering. */
+  missContinue?: boolean;
+  livesLost?: number;
+  /** Self-chosen practice drill. Skips campaign life/credit copy. */
+  drill?: { noteCount: number; bpm: number; cleared: boolean } | null;
 }
 
 export function FeedbackBanner({
@@ -21,6 +26,9 @@ export function FeedbackBanner({
   bandLabel = '',
   orderedChord = false,
   reverseAnswer = false,
+  missContinue = false,
+  livesLost = 1,
+  drill = null,
 }: FeedbackBannerProps) {
   const strings = t();
 
@@ -33,7 +41,9 @@ export function FeedbackBanner({
     phase === 'auth' ||
     phase === 'registration' ||
     phase === 'success' ||
-    phase === 'campaign-complete'
+    phase === 'campaign-complete' ||
+    phase === 'game-over' ||
+    phase === 'drill-setup'
   ) {
     return null;
   }
@@ -51,6 +61,15 @@ export function FeedbackBanner({
       tone = 'play';
       break;
     case 'practice': {
+      if (drill) {
+        message = drill.cleared
+          ? strings.drillCleared
+          : strings.drillReady
+              .replace('{n}', String(drill.noteCount))
+              .replace('{bpm}', String(drill.bpm));
+        tone = drill.cleared ? 'ok' : 'play';
+        break;
+      }
       const base = strings.practiceHint
         .replace('{keys}', String(openKeyCount))
         .replace('{notes}', String(sequenceLength))
@@ -69,18 +88,19 @@ export function FeedbackBanner({
       tone = 'listen';
       break;
     case 'user-input':
-      if (reverseAnswer) message = strings.yourTurnReverse;
+      if (missContinue) {
+        message = strings.missContinue;
+        tone = 'err';
+      } else if (reverseAnswer) message = strings.yourTurnReverse;
       else if (orderedChord && voices > 1) message = strings.yourTurnOrdered;
       else if (voices > 1) message = strings.yourTurnHarmony;
       else message = strings.yourTurn;
-      tone = 'play';
+      if (!missContinue) tone = 'play';
       break;
     case 'retry':
-      message = strings.retry;
-      tone = 'err';
-      break;
-    case 'game-over':
-      message = strings.gameOver;
+      message = drill
+        ? strings.drillRetry
+        : strings.retry.replace('{n}', String(Math.max(1, livesLost)));
       tone = 'err';
       break;
   }
