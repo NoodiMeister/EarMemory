@@ -174,6 +174,9 @@ export function AwardsCollection({
   return (
     <section className="awards-collection" aria-label={strings.collectionTitle}>
       <header className="awards-header">
+        <button type="button" className="btn btn-ghost" onClick={onBack}>
+          {strings.backToMenu}
+        </button>
         <h2>{strings.collectionTitle}</h2>
         <p className="awards-lead">{strings.collectionLead}</p>
       </header>
